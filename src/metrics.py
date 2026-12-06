@@ -16,6 +16,8 @@ METRIC_PATTERNS: dict[str, str] = {
     "running": r"^vllm:num_requests_running(?:\{.*?\})?\s+([0-9.eE+-]+)",
     "waiting": r"^vllm:num_requests_waiting(?:\{.*?\})?\s+([0-9.eE+-]+)",
     "preemptions": r"^vllm:num_preemptions_total(?:\{.*?\})?\s+([0-9.eE+-]+)",
+    "prefix_cache_queries": r"^vllm:prefix_cache_queries_total(?:\{.*?\})?\s+([0-9.eE+-]+)",
+    "prefix_cache_hits": r"^vllm:prefix_cache_hits_total(?:\{.*?\})?\s+([0-9.eE+-]+)",
 }
 
 
@@ -27,6 +29,8 @@ def read_metrics(url: str = METRICS_URL, timeout: float = 2.0) -> dict[str, floa
     - ``vllm:num_requests_running``
     - ``vllm:num_requests_waiting``
     - ``vllm:num_preemptions_total``
+    - ``vllm:prefix_cache_queries_total``
+    - ``vllm:prefix_cache_hits_total``
     """
     resp = requests.get(url, timeout=timeout)
     resp.raise_for_status()
@@ -36,6 +40,21 @@ def read_metrics(url: str = METRICS_URL, timeout: float = 2.0) -> dict[str, floa
         match = re.search(pattern, text, re.M)
         snap[name] = float(match.group(1)) if match else 0.0
     return snap
+
+
+def read_prefix_cache_stats(
+    url: str = METRICS_URL,
+    timeout: float = 2.0,
+) -> dict[str, float]:
+    """Fetch cumulative prefix-cache queries, hits, and hit rate from ``/metrics``."""
+    snap = read_metrics(url=url, timeout=timeout)
+    queries = snap["prefix_cache_queries"]
+    hits = snap["prefix_cache_hits"]
+    return {
+        "queries": queries,
+        "hits": hits,
+        "hit_rate": hits / queries if queries > 0 else 0.0,
+    }
 
 
 class MetricsMonitor:
